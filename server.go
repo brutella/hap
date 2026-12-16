@@ -30,7 +30,12 @@ import (
 // The server uses dnssd to announce the accessory on the local network.
 type Server struct {
 	// Pin specifies the pincode used to pair
-	// with the accessory.
+	// with the accessory. It must have 8 digits, e.g. "19584562".
+	//
+	// If Pin is empty, the default pincode "00102003" is used and a
+	// warning is logged. This code is public, so anyone on the local
+	// network can pair with the accessory while it is unpaired.
+	// Set your own Pin outside of demos.
 	Pin string
 
 	// Addr specifies the tcp address for the server
@@ -363,6 +368,7 @@ func (s *Server) prepare() error {
 
 	if s.Pin == "" {
 		s.Pin = "00102003" // default pincode
+		log.Info.Println("WARNING: Server.Pin is empty, using the public default pin 00102003")
 	}
 
 	if s.Protocol == "" {
