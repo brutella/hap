@@ -2,6 +2,7 @@ package hap
 
 import (
 	"net"
+	"time"
 )
 
 type listener struct {
@@ -14,9 +15,11 @@ func (ln *listener) Accept() (con net.Conn, err error) {
 		return
 	}
 
-	// disable TCP keepalives
+	// TCP keepalive so stale hub sessions die instead of
+	// stalling the first tile open after idle.
 	if tcpconn, ok := con.(*net.TCPConn); ok {
-		tcpconn.SetKeepAlive(false)
+		tcpconn.SetKeepAlive(true)
+		tcpconn.SetKeepAlivePeriod(30 * time.Second)
 	}
 
 	conn := newConn(con)
