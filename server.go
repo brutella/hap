@@ -202,7 +202,13 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 
 func (s *Server) listenAndServe(ctx context.Context) error {
 	// Listen with a tcp socket on a given addr/port.
-	tcpLn, err := net.Listen("tcp", s.Addr)
+	network := "tcp"
+	if host, _, err := net.SplitHostPort(s.Addr); err == nil {
+		if ip := net.ParseIP(host); ip != nil && ip.To4() != nil {
+			network = "tcp4"
+		}
+	}
+	tcpLn, err := net.Listen(network, s.Addr)
 	if err != nil {
 		return err
 	}
@@ -528,6 +534,13 @@ func (s *Server) service() (dnssd.Service, error) {
 		Text:   s.txtRecords(),
 		Port:   s.port,
 		Ifaces: s.Ifaces,
+		// Pin advertised addresses to IPv4 only. Without this, dnssd
+		// publishes every interface address including AAAA records,
+		// while the HAP listener is IPv4-pinned; iOS Happy Eyeballs
+		// then tries the unlistened IPv6 path first and the tile
+		// stalls until fallback. Setting IPs makes dnssd answer
+		// A only (and NSEC lists only A).
+		IPs: s.advertisedIPv4s(),
 	}
 
 	return dnssd.NewService(cfg)
