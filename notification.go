@@ -64,7 +64,7 @@ func sendNotification(a *accessory.A, c *characteristic.C, req *http.Request) er
 		// Check which connection has events enabled.
 		if c.HasEventsEnabled(conn.RemoteAddr().String()) {
 			log.Debug.Printf("send event to %s:\n%s\n", conn.RemoteAddr(), string(b))
-			conn.Write(b)
+			conn.enqueueEvent(b)
 		}
 	}
 

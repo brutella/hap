@@ -1,3 +1,4 @@
+//go:build ignore
 // +build ignore
 
 // Imports HomeKit metadata from a file and creates files for every characteristic and service.
@@ -5,7 +6,7 @@
 //
 // The metadata file is created by running the following command on OS X
 //
-//     plutil -convert json -r -o $GOPATH/src/github.com/brutella/hap/gen/metadata.json /Applications/HomeKit\ Accessory\ Simulator.app/Contents/Frameworks/HAPAccessoryKit.framework/Versions/A/Resources/default.metadata.plist
+//	plutil -convert json -r -o $GOPATH/src/github.com/brutella/hap/gen/metadata.json /Applications/HomeKit\ Accessory\ Simulator.app/Contents/Frameworks/HAPAccessoryKit.framework/Versions/A/Resources/default.metadata.plist
 package main
 
 import (

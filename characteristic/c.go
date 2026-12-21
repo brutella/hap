@@ -8,6 +8,7 @@ import (
 
 	"encoding/json"
 	"net/http"
+	"time"
 )
 
 const (
@@ -113,6 +114,13 @@ type C struct {
 	// This flag is only used for programmable switch events.
 	updateOnSameValue bool
 
+	// AsyncWrites applies state and fires events before the handler
+	// confirms upstream; handler runs in its own goroutine.
+	AsyncWrites bool
+
+	// SameValuePassthrough calls handler even when value is unchanged.
+	SameValuePassthrough bool
+
 	// Stores which connected client has events enabled for this characteristic.
 	events map[string]bool
 
@@ -164,7 +172,7 @@ func (c *C) setValue(v interface{}, req *http.Request) (interface{}, int) {
 	c.m.Unlock()
 
 	// ignore the same newVal
-	if oldVal == newVal && !c.updateOnSameValue {
+	if oldVal == newVal && !c.updateOnSameValue && !c.SameValuePassthrough {
 		// no error
 		return nil, 0
 	}
@@ -173,12 +181,13 @@ func (c *C) setValue(v interface{}, req *http.Request) (interface{}, int) {
 		return nil, -70410
 	}
 
-	if c.SetValueRequestFunc != nil && req != nil {
-		v, c := c.SetValueRequestFunc(newVal, req)
-		if c != 0 {
-			return v, c
+	if c.SetValueRequestFunc != nil && req != nil && !c.AsyncWrites {
+		start := time.Now()
+		v, code := c.SetValueRequestFunc(newVal, req)
+		log.Debug.Printf("characteristic %d handler took %s\n", c.Id, time.Since(start))
+		if code != 0 {
+			return v, code
 		}
-
 		if v != nil {
 			response = v
 		}
@@ -190,9 +199,20 @@ func (c *C) setValue(v interface{}, req *http.Request) (interface{}, int) {
 	funcs := c.valUpdateFuncs
 	c.m.Unlock()
 
-	// call update funcs
 	for _, fn := range funcs {
 		fn(c, newVal, oldVal, req)
+	}
+
+	if c.AsyncWrites && c.SetValueRequestFunc != nil && req != nil {
+		fn := c.SetValueRequestFunc
+		go func() {
+			start := time.Now()
+			if _, code := fn(newVal, req); code != 0 {
+				log.Info.Printf("async characteristic %d handler code %d after %s\n", c.Id, code, time.Since(start))
+			} else {
+				log.Debug.Printf("async characteristic %d handler took %s\n", c.Id, time.Since(start))
+			}
+		}()
 	}
 
 	return response, 0

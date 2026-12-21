@@ -1,3 +1,4 @@
+//go:build ignore
 // +build ignore
 
 // Imports HomeKit metadata from HomeKitDaemon.framework
