@@ -1,3 +1,4 @@
+//go:build ignore
 // +build ignore
 
 // Creates Markdown files to summarize all available HomeKit service and characteristic types.

@@ -2,6 +2,7 @@ package hap
 
 import (
 	"sync"
+	"time"
 
 	"github.com/brutella/hap/log"
 
@@ -27,13 +28,47 @@ type conn struct {
 	ss  *session
 
 	readBuf io.Reader
+	events  chan []byte
+	done    chan struct{}
+	once    sync.Once
 }
 
 func newConn(c net.Conn) *conn {
-	return &conn{
-		Conn: c,
-		smu:  sync.Mutex{},
+	cn := &conn{Conn: c, smu: sync.Mutex{}, events: make(chan []byte, 64), done: make(chan struct{})}
+	go cn.eventWriter()
+	return cn
+}
+
+// enqueueEvent never blocks the caller: a full queue means a dead or
+// sleeping hub, so drop the session instead of stalling healthy hubs.
+func (c *conn) enqueueEvent(b []byte) {
+	select {
+	case c.events <- b:
+	default:
+		log.Debug.Printf("event queue full for %s, closing stale session\n", c.RemoteAddr())
+		c.Close()
 	}
+}
+
+func (c *conn) eventWriter() {
+	for {
+		select {
+		case b := <-c.events:
+			c.Conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
+			if _, err := c.Write(b); err != nil {
+				c.Close()
+				return
+			}
+			c.Conn.SetWriteDeadline(time.Time{})
+		case <-c.done:
+			return
+		}
+	}
+}
+
+func (c *conn) Close() error {
+	c.once.Do(func() { close(c.done) })
+	return c.Conn.Close()
 }
 
 func (c *conn) Upgrade(s *session) {

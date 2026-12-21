@@ -1,3 +1,4 @@
+//go:build ignore
 // +build ignore
 
 // Creates swift code for all HomeKit service and characteristic types and logs
