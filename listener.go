@@ -20,6 +20,7 @@ func (ln *listener) Accept() (con net.Conn, err error) {
 	if tcpconn, ok := con.(*net.TCPConn); ok {
 		tcpconn.SetKeepAlive(true)
 		tcpconn.SetKeepAlivePeriod(30 * time.Second)
+		tcpconn.SetNoDelay(true)
 	}
 
 	conn := newConn(con)
