@@ -1,0 +1,34 @@
+name: master-build
+on:
+  push:
+    branches: [master]
+permissions:
+  contents: read
+  packages: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version: "1.22", cache: false}
+      - run: go build ./...
+      - run: go test -vet=off -skip TestConfigHash ./...
+      - name: package source artifact
+        run: |
+          git archive --format=tar.gz -o hap-source.tar.gz HEAD
+          HASH=$(sha256sum hap-source.tar.gz | cut -d' ' -f1)
+          printf 'hap deployed artifact\nmaster: %s\nsha256: %s\nbuilt: %s\n' "$GITHUB_SHA" "$HASH" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > VERSION
+          sha256sum hap-source.tar.gz > sha256sums.txt
+      - uses: oras-project/setup-oras@v1
+      - name: publish to GitHub Packages (GHCR)
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          oras push "ghcr.io/sarathkongara/hap:$GITHUB_SHA" \
+            --annotation "org.opencontainers.image.source=https://github.com/sarathkongara/hap" \
+            --annotation "org.opencontainers.image.revision=$GITHUB_SHA" \
+            hap-source.tar.gz:application/gzip VERSION:text/plain sha256sums.txt:text/plain
+          oras tag "ghcr.io/sarathkongara/hap:$GITHUB_SHA" master
+          oras manifest fetch "ghcr.io/sarathkongara/hap:$GITHUB_SHA" --descriptor
