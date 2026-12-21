@@ -2,7 +2,8 @@ package hap
 
 import (
 	"net"
-	"time"
+
+	"github.com/brutella/hap/bridgekit"
 )
 
 type listener struct {
@@ -15,13 +16,10 @@ func (ln *listener) Accept() (con net.Conn, err error) {
 		return
 	}
 
-	// TCP keepalive so stale hub sessions die instead of
-	// stalling the first tile open after idle.
-	if tcpconn, ok := con.(*net.TCPConn); ok {
-		tcpconn.SetKeepAlive(true)
-		tcpconn.SetKeepAlivePeriod(30 * time.Second)
-		tcpconn.SetNoDelay(true)
-	}
+	// Dead-peer detection (keepalive probes + TCP_USER_TIMEOUT) so a
+	// hub that slept, moved IP, or dropped off the network is closed
+	// in seconds instead of stalling tile opens on a half-open session.
+	bridgekit.ApplyToConn(con)
 
 	conn := newConn(con)
 	setConn(conn.RemoteAddr().String(), conn)
